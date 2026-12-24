@@ -1,0 +1,190 @@
+{
+  "name": "Central de Vagas - Laboratório 01",
+  "active": false,
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Iniciar teste",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Gmail - amostras",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        120
+      ],
+      "parameters": {
+        "jsCode": "return [\n  {\n    \"json\": {\n      \"message_id\": \"g1\",\n      \"company\": \"Empresa Alfa (Fictícia)\",\n      \"role\": \"Analista de Processos\",\n      \"subject\": \"Candidatura confirmada\",\n      \"received_at\": \"2026-12-01T10:00:00-03:00\",\n      \"source\": \"Gmail\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"g2\",\n      \"company\": \"Empresa Beta (Fictícia)\",\n      \"role\": \"Analista da Qualidade\",\n      \"subject\": \"Convite para entrevista\",\n      \"received_at\": \"2026-12-02T09:00:00-03:00\",\n      \"source\": \"Gmail\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"g3\",\n      \"company\": \"Empresa Gama (Fictícia)\",\n      \"role\": \"Analista de IA\",\n      \"subject\": \"Novas vagas recomendadas\",\n      \"received_at\": \"2026-12-03T10:00:00-03:00\",\n      \"source\": \"Gmail\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"g4\",\n      \"company\": \"Empresa Delta (Fictícia)\",\n      \"role\": \"Analista de Implantação\",\n      \"subject\": \"Atualização sobre seu processo seletivo\",\n      \"received_at\": \"2026-12-03T11:00:00-03:00\",\n      \"source\": \"Gmail\"\n    }\n  }\n];"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Outlook - amostras",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return [\n  {\n    \"json\": {\n      \"message_id\": \"o1\",\n      \"company\": \"Empresa Alfa (Fictícia)\",\n      \"role\": \"Analista de Processos\",\n      \"subject\": \"Convite para realizar teste técnico\",\n      \"received_at\": \"2026-12-04T09:15:00-03:00\",\n      \"source\": \"Outlook\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"o2\",\n      \"company\": \"Empresa Beta (Fictícia)\",\n      \"role\": \"Analista da Qualidade\",\n      \"subject\": \"Não seguiremos com sua candidatura\",\n      \"received_at\": \"2026-12-05T16:00:00-03:00\",\n      \"source\": \"Outlook\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"o3\",\n      \"company\": \"Empresa Alfa (Fictícia)\",\n      \"role\": \"Analista de Processos\",\n      \"subject\": \"Candidatura confirmada\",\n      \"received_at\": \"2026-12-01T10:00:00-03:00\",\n      \"source\": \"Outlook\"\n    }\n  },\n  {\n    \"json\": {\n      \"message_id\": \"o4\",\n      \"company\": \"Empresa Épsilon (Fictícia)\",\n      \"role\": \"Analista RPA\",\n      \"subject\": \"Candidatura recebida\",\n      \"received_at\": \"2026-12-03T15:00:00-03:00\",\n      \"source\": \"Outlook\"\n    }\n  }\n];"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Unir caixas",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        480,
+        240
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Classificar mensagens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "jsCode": "return (function normalize(items){\n const clean=s=>String(s??'').trim();\n const fold=s=>clean(s).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/\\s+/g,' ');\n return items.map(({json:m})=>{\n  const subject=fold(m.subject);\n  const relevant=/(candidatur|processo seletivo|entrevista|teste tecnico|avaliacao|etapa|contratacao)/.test(subject);\n  if(!relevant||/novas vagas|vagas recomendadas|alerta de vagas/.test(subject))return {json:{kind:'ignored',reason:'Não é devolutiva de candidatura'}};\n  const company=clean(m.company),role=clean(m.role),event=Date.parse(m.received_at);\n  if(!company||!role||!Number.isFinite(event))return {json:{kind:'unresolved',reason:'Identidade da vaga ou data insuficiente'}};\n  let status='Revisar';\n  // Refuse to infer a positive transition if the subject negates it or contains competing signals.\n  const ended=/(nao seguiremos|nao avancara|nao (?:foi|sera) selecionad|candidatura (?:encerrada|reprovada)|processo seletivo encerrado)/.test(subject);\n  const interview=/(convite para (?:uma )?entrevista|entrevista agendada|agendamento de entrevista)/.test(subject);\n  const test=/(convite para (?:realizar |fazer )?(?:um )?teste|teste tecnico disponivel|avaliacao disponivel)/.test(subject);\n  const sent=/(candidatura (?:confirmada|recebida|enviada)|recebemos sua candidatura)/.test(subject);\n  const signals=[ended&&'Encerrada',interview&&'Entrevista',test&&'Teste',sent&&'Enviada'].filter(Boolean);\n  if(signals.length===1&&!(!ended&&/cancelad|adiad|nao |recusad/.test(subject)))status=signals[0];\n  const id=clean(m.vacancy_id);\n  const key=fold(company)+'|'+fold(role)+(id?'|'+fold(id):'');\n  return {json:{kind:'candidate',source_key:key,company,role,status,event_at:new Date(event).toISOString(),source:clean(m.source),next_step:status==='Teste'?'Conferir instruções e prazo do teste.':status==='Entrevista'?'Conferir convite e confirmar horário, se solicitado.':status==='Revisar'?'Ler devolutiva antes de atualizar a situação.':''}};\n });\n})($input.all());"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Consolidar candidaturas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        240
+      ],
+      "parameters": {
+        "jsCode": "return (function consolidate(items){\n const chosen=new Map();let ignored=0,unresolved=0,duplicates=0;\n for(const {json:x} of items){\n  if(x.kind==='ignored'){ignored++;continue}\n  if(x.kind!=='candidate'){unresolved++;continue}\n  const prev=chosen.get(x.source_key);\n  if(!prev){chosen.set(x.source_key,x);continue}\n  duplicates++;\n  if(x.event_at>prev.event_at)chosen.set(x.source_key,x);\n  else if(x.event_at===prev.event_at&&x.status!==prev.status)chosen.set(x.source_key,{...prev,status:'Revisar',next_step:'Retornos conflitantes; confirmar manualmente.'});\n }\n const candidates=[...chosen.values()].map(({kind,...x})=>x).sort((a,b)=>a.source_key.localeCompare(b.source_key));\n return [{json:{candidates,total:candidates.length,ignored,unresolved,duplicates}}];\n})($input.all());"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Prévia privada (sem gravação)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        240
+      ],
+      "parameters": {
+        "jsCode": "return (function preview(items){\n const x=items[0].json;\n const counts={Enviada:0,Entrevista:0,Teste:0,Encerrada:0,Revisar:0};\n for(const c of x.candidates){if(!Object.hasOwn(counts,c.status))throw new Error('Situação inválida');counts[c.status]++;}\n const pending=x.candidates.filter(c=>['Teste','Entrevista','Revisar'].includes(c.status));\n return [{json:{mode:'LAB_ONLY',writes:0,emails_sent:0,applications:x.candidates,counts,pending,ignored:x.ignored,unresolved:x.unresolved,duplicates:x.duplicates}}];\n})($input.all());"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Ambiente de testes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -80
+      ],
+      "parameters": {
+        "content": "## Central de Vagas — laboratório\nDados 100% fictícios. Nenhuma credencial, conexão externa, gravação ou ativação automática.\nNa próxima etapa: Gmail e Outlook com OAuth somente leitura; extração de empresa/cargo; persistência segura no Supabase.",
+        "width": 620,
+        "height": 150
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar teste": {
+      "main": [
+        [
+          {
+            "node": "Gmail - amostras",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Outlook - amostras",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - amostras": {
+      "main": [
+        [
+          {
+            "node": "Unir caixas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outlook - amostras": {
+      "main": [
+        [
+          {
+            "node": "Unir caixas",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Unir caixas": {
+      "main": [
+        [
+          {
+            "node": "Classificar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Consolidar candidaturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar candidaturas": {
+      "main": [
+        [
+          {
+            "node": "Prévia privada (sem gravação)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "tags": []
+}
