@@ -1,0 +1,23 @@
+{
+  "name": "central-de-vagas",
+  "version": "1.0.0",
+  "description": "Central privada de candidaturas e oportunidades",
+  "main": "app.js",
+  "scripts": {
+    "test": "node --test app.test.js private-store.test.js",
+    "build": "node build.js",
+    "test:browser": "node --test browser.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1"
+  },
+  "private": true
+}
