@@ -24,9 +24,19 @@ test('Chromium: login, isolamento visual, navegação e layout em 3 tamanhos (AP
  await p.getByText('Dados privados atualizados.').waitFor();
  assert.ok(reads>0);
  await p.getByRole('button',{name:'+ Adicionar candidatura'}).click();await p.getByLabel('Empresa',{exact:true}).fill('Registro fictício');await p.getByLabel('Cargo',{exact:true}).fill('Analista');await p.getByRole('button',{name:'Salvar',exact:true}).click();await p.getByText('Registro fictício',{exact:true}).waitFor();
+ await p.getByRole('button',{name:'Compacto',exact:true}).click();
+ assert.equal(await p.locator('#stats').isVisible(),false);assert.equal(await p.locator('.card-details').isVisible(),false);
+ for(const [width,height] of [[390,844],[768,1024],[1440,900]]){await p.setViewportSize({width,height});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
+ await p.getByRole('button',{name:'Detalhes: Analista — Registro fictício'}).click();assert.equal(await p.locator('.card-details').isVisible(),true);assert.equal(await p.getByRole('button',{name:'Editar',exact:true}).isVisible(),true);
+ await p.getByRole('button',{name:'Completo',exact:true}).click();assert.equal(await p.locator('#stats').isVisible(),true);
+ await p.getByRole('button',{name:'Compacto',exact:true}).click();await p.locator('#filter').selectOption('pending');assert.equal(await p.locator('#list article').count(),0);await p.locator('#filter').selectOption('');
+
  await p.getByRole('button',{name:'Vagas para mim'}).click();await p.getByText('Analista de Qualidade',{exact:true}).waitFor();
+ await p.getByRole('button',{name:'Detalhes: Analista de Qualidade — Exemplo'}).click();assert.equal(await p.getByRole('button',{name:'Registrar candidatura'}).isVisible(),true);
+ await p.getByRole('button',{name:'Completo',exact:true}).click();
+
  for(const [width,height] of [[390,844],[768,1024],[1440,900]]){await p.setViewportSize({width,height});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
  await p.getByRole('button',{name:'Sair',exact:true}).click();await p.getByText('Entre para continuar.').waitFor();assert.equal(await p.locator('#dashboard').isVisible(),false);assert.equal(await p.locator('#list article').count(),0);
- assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('sb-')).length),0);
+ assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage)),['central-vagas-layout']);
  }finally{await browser?.close();await new Promise(r=>server.close(r))}
 });
