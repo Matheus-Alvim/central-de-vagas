@@ -4,7 +4,7 @@
   "description": "Central privada de candidaturas e oportunidades",
   "main": "app.js",
   "scripts": {
-    "test": "node --test app.test.js private-store.test.js n8n/lab.test.js",
+    "test": "node --test app.test.js private-store.test.js n8n/lab.test.js activepieces/lab.test.mjs",
     "build": "node build.js",
     "test:browser": "node --test browser.test.js"
   },
