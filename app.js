@@ -2,13 +2,14 @@
 function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'||u.protocol==='http:'?u.href:null}catch{return null}}
 const PENDING_STATUSES=new Set(['Teste','Entrevista','Revisar']);
 const VIEW_KEY='central-vagas-layout';
+function stamp(value){if(!value)return null;const d=new Date(value);return Number.isNaN(d.getTime())?null:d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})}
 function readView(win){try{return win.localStorage?.getItem(VIEW_KEY)==='compact'?'compact':'full'}catch{return 'full'}}
 function mount(store,doc,win){
  const $=s=>doc.querySelector(s),el=(tag,text,cls)=>{const n=doc.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
  let data=[],jobs=[],tab='apps',editing=null,session=null,generation=0,busy=false,view=readView(win);
  const message=(s)=>$('#status').textContent=s;
  const loginMessage=s=>$('#loginStatus').textContent=s;
- const clear=()=>{data=[];jobs=[];editing=null;$('#form').reset();$('#passwordForm').reset();$('#account').textContent='';$('#list').replaceChildren();$('#stats').replaceChildren();if($('#modal').open)$('#modal').close()};
+ const clear=()=>{data=[];jobs=[];editing=null;$('#form').reset();$('#passwordForm').reset();$('#account').textContent='';$('#list').replaceChildren();$('#stats').replaceChildren();$('#syncInfo').textContent='';$('#filter').value='active';if($('#modal').open)$('#modal').close()};
  function render(){
   if(!session)return;
   const apps=tab==='apps',compact=view==='compact';
@@ -16,13 +17,15 @@ function mount(store,doc,win){
   $('#fullView').setAttribute('aria-pressed',String(!compact));$('#compactView').setAttribute('aria-pressed',String(compact));
   $('#list').classList.toggle('compact-grid',compact);$('#stats').hidden=compact||!apps;
   $('#appsTab').classList.toggle('active',apps);$('#jobsTab').classList.toggle('active',!apps);$('#filter').hidden=!apps;$('#add').hidden=!apps;$('#stats').replaceChildren();$('#list').replaceChildren();
-  if(apps&&!compact)for(const [label,count] of [['Candidaturas',data.length],['Entrevistas',data.filter(x=>x.status==='Entrevista').length],['A revisar',data.filter(x=>x.status==='Revisar').length],['Encerradas',data.filter(x=>x.status==='Encerrada').length]]){let d=el('div','');d.append(el('strong',String(count)),el('span',label));$('#stats').append(d)}
+  if(apps&&!compact)for(const [label,count] of [['Em andamento',data.filter(x=>x.status!=='Encerrada').length],['Entrevistas',data.filter(x=>x.status==='Entrevista').length],['A revisar',data.filter(x=>x.status==='Revisar').length],['Encerradas',data.filter(x=>x.status==='Encerrada').length]]){let d=el('div','');d.append(el('strong',String(count)),el('span',label));$('#stats').append(d)}
   const q=$('#search').value.toLocaleLowerCase('pt-BR'),f=$('#filter').value;
-  const rows=(apps?data:jobs).filter(x=>(x.company+' '+x.role+' '+(x.location||'')).toLocaleLowerCase('pt-BR').includes(q)&&(!apps||!f||(f==='pending'?PENDING_STATUSES.has(x.status):x.status===f)));
+  const rows=(apps?data:jobs).filter(x=>(x.company+' '+x.role+' '+(x.location||'')).toLocaleLowerCase('pt-BR').includes(q)&&(!apps||!f||(f==='active'?x.status!=='Encerrada':f==='pending'?PENDING_STATUSES.has(x.status):x.status===f)));
   if(!rows.length)$('#list').append(el('p',apps?'Nenhuma candidatura encontrada.':'Nenhuma oportunidade encontrada. As vagas sincronizadas aparecerão aqui.'));
   for(const x of rows){
    const c=el('article','','card');const heading=el('div','','card-heading');
    const title=el('div','','card-title');title.append(el('small',x.company),el('h2',x.role));
+   const last=stamp(apps?(x.updated_at||x.event_at||x.created_at):x.found_at);
+   title.append(el('div',(apps?'Data de atualização: ':'Encontrada em: ')+(last||'Não informada'),'update-stamp'));
    const tag=el('span',apps?x.status:(x.location||'Local não informado'),'tag');
    if(apps&&PENDING_STATUSES.has(x.status))tag.classList.add('tag-pending');
    if(apps&&x.status==='Encerrada')tag.classList.add('tag-closed');
@@ -35,7 +38,7 @@ function mount(store,doc,win){
     heading.append(toggle);
    }
    if(x.source)details.append(el('div','Origem: '+x.source,'meta'));
-   if(x.event_at)details.append(el('div','Atualização: '+new Date(x.event_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),'meta'));
+   if(stamp(x.event_at))details.append(el('div','Retorno recebido em: '+stamp(x.event_at),'meta'));
    if(x.next_step)details.append(el('p','Próximo passo: '+x.next_step,'next'));
    if(x.fit)details.append(el('p','Compatibilidade: '+x.fit,'next'));
    const url=safeUrl(x.url);if(url){const a=el('a','Abrir vaga');a.href=url;a.target='_blank';a.rel='noopener noreferrer';details.append(a)}
@@ -45,7 +48,7 @@ function mount(store,doc,win){
    details.append(actions);c.append(details);$('#list').append(c)
   }
  }
- async function refresh(){if(!session)return;const g=generation;message('Atualizando…');try{const [a,j]=await Promise.all([store.list(),store.opportunities()]);if(g!==generation||!session)return;data=a||[];jobs=j||[];render();message('Dados privados atualizados.')}catch{if(g===generation){data=[];jobs=[];render();message('Não foi possível carregar os dados. Tente atualizar.')}}}
+ async function refresh(){if(!session)return;const g=generation;message('Atualizando…');$('#syncInfo').textContent='';try{const [a,j,sync]=await Promise.all([store.list(),store.opportunities(),Promise.resolve().then(()=>store.syncStatus()).catch(()=>null)]);if(g!==generation||!session)return;data=a||[];jobs=j||[];render();message('Dados privados atualizados.');$('#syncInfo').textContent=Array.isArray(sync)?['Gmail','Outlook'].map(source=>{const item=sync.find(x=>x.source===source);return source+': '+(stamp(item?.checked_at)?stamp(item.checked_at)+' ('+(item.mode==='Automática'?'automática':'manual')+')':'sem verificação registrada')}).join(' • '):'Horário da sincronização indisponível.';}catch{if(g===generation){data=[];jobs=[];render();$('#syncInfo').textContent='';message('Não foi possível carregar os dados. Tente atualizar.')}}}
  async function applySession(next){const old=session?.user?.id; if(next?.user?.id===old&&session&&next){session=next;return}generation++;session=next||null;clear();$('#login').hidden=!!session;$('#dashboard').hidden=!session;if(session){$('#badge').textContent='SESSÃO PRIVADA';$('#account').textContent=session.user.email||'Conta autorizada';await refresh()}else{$('#badge').textContent='ACESSO PRIVADO';loginMessage('Entre para continuar.');message('')}}
  async function mutate(work){if(!session||busy)return;busy=true;const g=generation;try{await work();if(g!==generation)return;$('#modal').close();await refresh()}catch{if(g===generation){const error='Não foi possível salvar a alteração. Tente novamente.';message(error);$('#formStatus').textContent=error}}finally{busy=false}}
  function openForm(x){if(!session||busy)return;editing=x?.id||null;$('#form').reset();$('#formStatus').textContent='';for(const k of ['company','role','status','description','url','source','next_step'])if(x&&x[k]!=null)$('#form').elements[k].value=x[k];$('#formTitle').textContent=editing?'Editar candidatura':'Adicionar candidatura';$('#modal').showModal()}
