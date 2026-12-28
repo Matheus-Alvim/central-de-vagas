@@ -1,5 +1,5 @@
 'use strict';
-const fields='id,company,role,status,description,url,created_at,source,next_step,event_at';
+const fields='id,company,role,status,description,url,created_at,updated_at,source,next_step,event_at';
 function createPrivateStore(client) {
   if (!client || !client.auth || typeof client.from !== 'function') throw new Error('Cliente indisponível');
   const unwrap = ({data,error}) => { if(error) throw new Error(error.message || 'Falha de acesso'); return data; };
@@ -12,6 +12,7 @@ function createPrivateStore(client) {
     async setPassword(password) { unwrap(await client.auth.updateUser({password})); },
     async signOut() { unwrap(await client.auth.signOut()); },
     async list() { return unwrap(await client.from('applications').select(fields).order('created_at',{ascending:false})); },
+    async syncStatus() { return unwrap(await client.from('lupinha_sync_status').select('source,checked_at,mode,changes').order('source',{ascending:true})); },
     async opportunities() { return unwrap(await client.from('opportunities').select('id,company,role,description,url,source,location,fit,found_at').order('found_at',{ascending:false})); },
     async create(record) { return unwrap(await client.from('applications').insert(recordFields(record)).select(fields).single()); },
     async update(id,record) { return unwrap(await client.from('applications').update(recordFields(record)).eq('id',id).select(fields).single()); },
